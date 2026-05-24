@@ -114,7 +114,7 @@ export const HomeScreen = ({ navigation }: Props) => {
 
       <TouchableOpacity
         style={homeStyles.fab}
-        onPress={() => navigation.navigate("Form", {})} // Sin ID para modo "Crear"
+        onPress={() => navigation.navigate("Form", {})} 
       >
         <Text style={homeStyles.fabText}>＋</Text>
       </TouchableOpacity>

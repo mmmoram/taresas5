@@ -12,7 +12,7 @@ import {
 } from "firebase/database";
 import { Species, SpeciesFormValues } from "../types/species";
 import { db } from "./firebaseConfig";
-import { deleteSpeciesImage } from "./storageServices"; // <-- Importación necesaria para el Delete
+import { deleteSpeciesImage } from "./storageServices"; 
 
 const SPECIES_PATH = "species";
 

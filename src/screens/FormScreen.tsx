@@ -92,7 +92,7 @@ export const FormScreen = ({ route, navigation }: Props) => {
 
         Alert.alert("Actualizado", "Especie actualizada correctamente.");
       } else {
-        // --- FLUJO CREATE (Regla de 3 pasos) ---
+        // --- FLUJO CREATE
         // Paso 1: Crea el documento con imagen vacía
         const newId = await addSpecies({ ...values, imageUrl: "" });
 
