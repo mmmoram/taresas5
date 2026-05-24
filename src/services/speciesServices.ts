@@ -7,13 +7,16 @@ import {
   ref,
   serverTimestamp,
   set,
+  update,
+  remove,
 } from "firebase/database";
 import { Species, SpeciesFormValues } from "../types/species";
 import { db } from "./firebaseConfig";
+import { deleteSpeciesImage } from "./storageServices"; // <-- Importación necesaria para el Delete
 
 const SPECIES_PATH = "species";
 
-//Convertir  snapshot de RTDB - array de Species
+// Convertir snapshot de RTDB - array de Species
 const snapshotToArray = (snapshot: DataSnapshot): Species[] => {
   const val = snapshot.val() as Record<string, Omit<Species, "id">> | null;
   if (!val) return [];
@@ -28,7 +31,7 @@ const snapshotToArray = (snapshot: DataSnapshot): Species[] => {
   }));
 };
 
-//Create - RealTime Database
+// Create - RealTime Database
 export const addSpecies = async (
   values: SpeciesFormValues,
 ): Promise<string> => {
@@ -41,7 +44,7 @@ export const addSpecies = async (
   return newRef.key as string;
 };
 
-//Read
+// Read
 export const subscribeToSpecies = (
   onData: (species: Species[]) => void,
   onError: (error: Error) => void,
@@ -59,7 +62,7 @@ export const subscribeToSpecies = (
   return () => off(speciesRef, "value");
 };
 
-//Read con ID
+// Read con ID
 export const getSpeciesById = async (id: string): Promise<Species | null> => {
   const speciesRef = ref(db, `${SPECIES_PATH}/${id}`);
   const snapshot = await get(speciesRef);
@@ -70,4 +73,29 @@ export const getSpeciesById = async (id: string): Promise<Species | null> => {
     id,
     ...(snapshot.val() as Omit<Species, "id">),
   };
+};
+
+// Update - RealTime Database
+export const updateSpecies = async (
+  id: string,
+  data: Partial<Species>
+): Promise<void> => {
+  const speciesRef = ref(db, `${SPECIES_PATH}/${id}`);
+  await update(speciesRef, data);
+};
+
+// Delete - RealTime Database y Storage
+export const deleteSpecies = async (
+  id: string,
+  hasImage: boolean
+): Promise<void> => {
+  const speciesRef = ref(db, `${SPECIES_PATH}/${id}`);
+  
+  // 1. Elimina el registro de la base de datos
+  await remove(speciesRef);
+
+  // 2. Si tenía imagen asociada, la elimina de Storage
+  if (hasImage) {
+    await deleteSpeciesImage(id);
+  }
 };

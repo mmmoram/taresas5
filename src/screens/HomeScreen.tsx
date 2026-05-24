@@ -6,23 +6,48 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 
 import { ScreenProps } from "../navigation/typeNavigation";
 import { Species } from "../types/species";
 import { homeStyles } from "../theme/appStyles";
 import { useSpecies } from "../hooks/useSpecies";
+import { deleteSpecies } from "../services/speciesServices"; // Importación agregada
 
 type Props = ScreenProps<"Home">;
 
 export const HomeScreen = ({ navigation }: Props) => {
   const { species, loading, error } = useSpecies();
 
+  // Función para manejar la eliminación con confirmación
+  const handleDelete = (id: string, imageUrl: string) => {
+    Alert.alert(
+      "Eliminar Especie",
+      "¿Estás seguro de que deseas eliminar este registro? Esta acción no se puede deshacer.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              // Si imageUrl existe y no está vacío, pasamos true
+              await deleteSpecies(id, !!imageUrl);
+            } catch (error) {
+              Alert.alert("Error", "No se pudo eliminar la especie.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
   // ── Render de cada tarjeta ────────────────────────────────────────────────
-  const renderItem = ({item} : {item: Species}) => (
+  const renderItem = ({ item }: { item: Species }) => (
     <TouchableOpacity
       style={homeStyles.card}
-      onPress={() => navigation.navigate("Detail", { speciesId: "" })}
+      onPress={() => navigation.navigate("Detail", { speciesId: item.id })}
       activeOpacity={0.85}
     >
       {item.imageUrl ? (
@@ -41,19 +66,19 @@ export const HomeScreen = ({ navigation }: Props) => {
 
       <View style={homeStyles.cardActions}>
         <TouchableOpacity
-          onPress={() => navigation.navigate("Form", {})}
+          onPress={() => navigation.navigate("Form", { speciesId: item.id })} // Enviamos el ID para editar
           style={homeStyles.editBtn}
         >
           <Text style={homeStyles.editBtnText}>✏️</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => {}}>
+        <TouchableOpacity onPress={() => handleDelete(item.id, item.imageUrl)}>
           <Text style={homeStyles.deleteBtnText}>🗑️</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
 
-  //Controlando el estado de la carag o error
+  // Controlando el estado de carga o error
   if (loading) {
     return (
       <View style={homeStyles.center}>
@@ -89,7 +114,7 @@ export const HomeScreen = ({ navigation }: Props) => {
 
       <TouchableOpacity
         style={homeStyles.fab}
-        onPress={() => navigation.navigate("Form", {})}
+        onPress={() => navigation.navigate("Form", {})} // Sin ID para modo "Crear"
       >
         <Text style={homeStyles.fabText}>＋</Text>
       </TouchableOpacity>

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import { ScreenProps } from "../navigation/typeNavigation";
 import { formStyles } from "../theme/appStyles";
 import { SpeciesFormValues } from "../types/species";
 import { useImagePicker } from "../hooks/useImagePicker";
-import { addSpecies } from "../services/speciesServices";
+import { addSpecies, getSpeciesById, updateSpecies } from "../services/speciesServices";
 
 type Props = ScreenProps<"Form">;
 
@@ -24,31 +24,91 @@ export const FormScreen = ({ route, navigation }: Props) => {
   const id = route.params?.speciesId;
   const isEditMode = id !== undefined;
   const [saving, setSaving] = useState(false);
+  const [loadingData, setLoadingData] = useState(isEditMode);
 
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
 
   const { localUri, uploading, pickFromGallery, pickFromCamera, uploadImage } =
     useImagePicker();
 
-  //Función para crear
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<SpeciesFormValues>({
+    defaultValues: {
+      commonName: "",
+      scientificName: "",
+      habitat: "",
+      imageUrl: "",
+    },
+  });
+
+  // Cargar datos si estamos en modo edición
+  useEffect(() => {
+    if (isEditMode && id) {
+      const loadData = async () => {
+        try {
+          const speciesData = await getSpeciesById(id);
+          if (speciesData) {
+            reset({
+              commonName: speciesData.commonName,
+              scientificName: speciesData.scientificName,
+              habitat: speciesData.habitat,
+              imageUrl: speciesData.imageUrl,
+            });
+            setExistingImageUrl(speciesData.imageUrl);
+          }
+        } catch (error) {
+          Alert.alert("Error", "No se pudieron cargar los datos de la especie.");
+        } finally {
+          setLoadingData(false);
+        }
+      };
+      loadData();
+    }
+  }, [id, isEditMode, reset]);
+
+  // Función para Crear / Actualizar
   const onSubmit = async (values: SpeciesFormValues) => {
     setSaving(true);
     try {
-      const newId = await addSpecies({ ...values, imageUrl: "" });
+      if (isEditMode && id) {
+        // --- FLUJO UPDATE ---
+        let finalImageUrl = existingImageUrl;
+        
+        // Si hay una nueva imagen seleccionada, la subimos a Storage
+        if (localUri) {
+          const url = await uploadImage(id);
+          if (url) finalImageUrl = url;
+        }
 
-      let imageUrl = "";
-      if (localUri) {
-        const url = await uploadImage(newId);
-        if (url) imageUrl = url;
+        // Actualizamos los datos en Realtime Database
+        await updateSpecies(id, {
+          ...values,
+          imageUrl: finalImageUrl || "",
+        });
+
+        Alert.alert("Actualizado", "Especie actualizada correctamente.");
+      } else {
+        // --- FLUJO CREATE (Regla de 3 pasos) ---
+        // Paso 1: Crea el documento con imagen vacía
+        const newId = await addSpecies({ ...values, imageUrl: "" });
+
+        if (localUri) {
+          // Paso 2: Sube la foto usando el ID generado
+          const url = await uploadImage(newId);
+          if (url) {
+            // Paso 3: Actualiza la URL en la base de datos
+            await updateSpecies(newId, { imageUrl: url });
+          }
+        }
+        Alert.alert("Creado", "Especie registrada correctamente.");
       }
-
-      //No olvidarse actualizar el documento con la url de la imagen
-      //if(imagenUrl){ //actualizar la url en la base de datos - función actualizar}
-
-      Alert.alert("Creado", "Especie registrada correctament.");
       navigation.goBack();
     } catch (error) {
-      Alert.alert("Error", "No se pudo gradar la especie. Intente de nuevo.");
+      Alert.alert("Error", "No se pudo guardar la especie. Intente de nuevo.");
       console.log(error);
     } finally {
       setSaving(false);
@@ -65,18 +125,13 @@ export const FormScreen = ({ route, navigation }: Props) => {
 
   const previewUri = localUri ?? existingImageUrl;
 
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<SpeciesFormValues>({
-    defaultValues: {
-      commonName: "",
-      scientificName: "",
-      habitat: "",
-      imageUrl: "",
-    },
-  });
+  if (loadingData) {
+    return (
+      <View style={[formStyles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#1a5c38" />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
